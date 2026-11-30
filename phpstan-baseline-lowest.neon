@@ -1,12 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Call to an undefined method Symfony\\Component\\Config\\Definition\\Builder\\NodeDefinition\:\:children\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: src/DependencyInjection/Configuration.php
-
-		-
 			message: '#^Trait Valantic\\ElasticaBridgeBundle\\Document\\DocumentNormalizerTrait is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1
