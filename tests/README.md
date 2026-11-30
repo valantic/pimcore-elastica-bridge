@@ -24,6 +24,18 @@ This document provides information on how to run and write tests for the Pimcore
    docker run -d -p 9200:9200 -e "discovery.type=single-node" -e "xpack.security.enabled=false" docker.elastic.co/elasticsearch/elasticsearch:8.16.1
    ```
 
+### Local development with DDEV
+
+`ddev start` also starts Elasticsearch (`elasticsearch:9200`) and OpenSearch (`opensearch:9200`).
+Inside the web container `ELASTICSEARCH_HOST` defaults to `elasticsearch:9200`; to test against OpenSearch:
+
+```bash
+ddev exec ELASTICSEARCH_HOST=opensearch:9200 vendor/bin/phpunit
+```
+
+From the host the services are reachable via `https://elasticsearch.pimcore-elastica-bridge.ddev.site:9202`
+and `https://opensearch.pimcore-elastica-bridge.ddev.site:9204`.
+
 ### Run All Tests
 
 ```bash
