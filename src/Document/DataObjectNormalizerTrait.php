@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Valantic\ElasticaBridgeBundle\Document;
 
-use Pimcore\Localization\LocaleService;
+use Pimcore\Localization\LocaleServiceInterface;
 use Pimcore\Model\DataObject\AbstractObject;
 use Pimcore\Model\DataObject\Concrete;
 use Pimcore\Model\DataObject\Localizedfield;
@@ -18,10 +18,10 @@ use Symfony\Contracts\Service\Attribute\Required;
  */
 trait DataObjectNormalizerTrait
 {
-    protected LocaleService $localeService;
+    protected LocaleServiceInterface $localeService;
 
     #[Required]
-    public function setLocaleService(LocaleService $localeService): void
+    public function setLocaleService(LocaleServiceInterface $localeService): void
     {
         $this->localeService = $localeService;
     }
