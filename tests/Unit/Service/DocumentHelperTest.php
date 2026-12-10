@@ -36,17 +36,16 @@ class DocumentHelperTest extends TestCase
             'routing is kept' => [['routing' => 'object1'], ['routing' => 'object1']],
             'null is dropped' => [['routing' => null], []],
             'empty string is dropped' => [['routing' => ''], []],
-            'other params are kept' => [['routing' => 'object1', 'pipeline' => 'enrich'], ['routing' => 'object1', 'pipeline' => 'enrich']],
             'no params' => [[], []],
         ];
     }
 
-    public static function lookupParamsProvider(): array
+    public static function unsupportedParamsProvider(): array
     {
         return [
-            'only routing is valid for lookups' => [['routing' => 'object1', 'pipeline' => 'enrich'], ['routing' => 'object1']],
-            'no routing' => [['pipeline' => 'enrich'], []],
-            'no params' => [[], []],
+            'pipeline' => [['routing' => 'object1', 'pipeline' => 'enrich'], 'pipeline'],
+            'empty unsupported param' => [['pipeline' => null], 'pipeline'],
+            'several' => [['pipeline' => 'enrich', 'refresh' => true], 'pipeline, refresh'],
         ];
     }
 
@@ -156,10 +155,18 @@ class DocumentHelperTest extends TestCase
         );
     }
 
-    #[DataProvider('lookupParamsProvider')]
-    public function testGetLookupParamsKeepsOnlyRouting(array $params, array $expected): void
+    #[DataProvider('unsupportedParamsProvider')]
+    public function testGetParamsThrowsOnUnsupportedParams(array $params, string $expectedKeys): void
     {
-        $this->assertSame($expected, $this->helper->getLookupParams($params));
+        $element = PimcoreElementFactory::createDataObject(1);
+
+        $document = \Mockery::mock(DocumentInterface::class, ParamsAwareInterface::class);
+        $document->shouldReceive('getParams')->with($element)->andReturn($params);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported param(s) ' . $expectedKeys);
+
+        $this->helper->getParams($document, $element);
     }
 
     public function testElementToDocumentAppliesParamsOfParamsAwareDocument(): void
@@ -167,12 +174,11 @@ class DocumentHelperTest extends TestCase
         $element = PimcoreElementFactory::createDataObject(123);
 
         $document = $this->createParamsAwareDocument($element);
-        $document->shouldReceive('getParams')->with($element)->andReturn(['routing' => 'object99', 'pipeline' => 'enrich']);
+        $document->shouldReceive('getParams')->with($element)->andReturn(['routing' => 'object99']);
 
         $result = $this->helper->elementToDocument($document, $element);
 
         $this->assertSame('object99', $result->getParam('routing'));
-        $this->assertSame('enrich', $result->getParam('pipeline'));
     }
 
     public function testElementToDocumentUsesGivenParamsInsteadOfResolvingThem(): void
@@ -185,7 +191,6 @@ class DocumentHelperTest extends TestCase
         $result = $this->helper->elementToDocument($document, $element, ['routing' => 'object42']);
 
         $this->assertSame('object42', $result->getParam('routing'));
-        $this->assertFalse($result->hasParam('pipeline'));
     }
 
     public function testElementToDocumentHasNoParamsWhenDocumentIsNotParamsAware(): void

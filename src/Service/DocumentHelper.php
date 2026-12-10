@@ -15,10 +15,11 @@ use Valantic\ElasticaBridgeBundle\Index\TenantAwareInterface as IndexTenantAware
 class DocumentHelper
 {
     /**
-     * Params that are valid for lookup (get) and delete requests.
-     * Other params, e.g. `pipeline`, only apply to indexing.
+     * The only supported params. They are valid for index, lookup (get) and delete requests alike.
+     * Other params, e.g. `pipeline`, are not supported, as the bulk API used when populating an index silently
+     * drops them, so the same element would be indexed differently depending on the code path.
      */
-    private const array LOOKUP_PARAM_KEYS = ['routing'];
+    private const array SUPPORTED_PARAM_KEYS = ['routing'];
 
     /**
      * Creates an Elastica document based on an DocumentInterface.
@@ -57,6 +58,8 @@ class DocumentHelper
      * @param DocumentInterface<AbstractElement> $document
      *
      * @return array<string,mixed>
+     *
+     * @throws \InvalidArgumentException if the document returns a param that is not supported
      */
     public function getParams(
         DocumentInterface $document,
@@ -66,19 +69,19 @@ class DocumentHelper
             return [];
         }
 
-        return array_filter($document->getParams($dataObject), static fn ($value): bool => (bool) $value);
-    }
+        $params = $document->getParams($dataObject);
+        $unsupportedKeys = array_diff(array_keys($params), self::SUPPORTED_PARAM_KEYS);
 
-    /**
-     * Returns the subset of the given params that is valid when looking up or deleting a document.
-     *
-     * @param array<string,mixed> $params see getParams()
-     *
-     * @return array<string,mixed>
-     */
-    public function getLookupParams(array $params): array
-    {
-        return array_intersect_key($params, array_flip(self::LOOKUP_PARAM_KEYS));
+        if ($unsupportedKeys !== []) {
+            throw new \InvalidArgumentException(sprintf(
+                'Unsupported param(s) %s returned by %s::getParams(). Only %s supported.',
+                implode(', ', $unsupportedKeys),
+                $document::class,
+                implode(', ', self::SUPPORTED_PARAM_KEYS),
+            ));
+        }
+
+        return array_filter($params, static fn ($value): bool => (bool) $value);
     }
 
     /**

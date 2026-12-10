@@ -64,15 +64,15 @@ class PropagateChangesTest extends TestCase
         return [
             'not present and should be indexed is inserted' => [false, true, 1, 0, 1],
             'present and should be indexed is updated' => [true, true, 1, 0, 0],
-            'present and should not be indexed is deleted' => [true, false, 0, 1, 0],
-            'not present and should not be indexed is left alone' => [false, false, 0, 0, 0],
+            'present and should not be indexed is deleted' => [true, false, 0, 1, 1],
+            'not present and should not be indexed only removes stale copies' => [false, false, 0, 0, 1],
         ];
     }
 
-    public static function operationWithoutStaleCopyCleanupProvider(): array
+    public static function operationWithoutRoutingProvider(): array
     {
         return [
-            'update' => [true, true],
+            'insert' => [false, true],
             'delete' => [true, false],
             'nothing' => [false, false],
         ];
@@ -160,26 +160,25 @@ class PropagateChangesTest extends TestCase
     }
 
     #[DataProvider('indexOperationProvider')]
-    public function testHandleIndexOnlyPassesLookupParamsToLookupAndDelete(
+    public function testHandleIndexPassesParamsToLookupAndDelete(
         bool $isPresent,
         bool $shouldIndex,
         int $expectedAddCalls,
         int $expectedDeleteCalls,
         int $expectedStaleCleanupCalls,
     ): void {
-        $params = ['routing' => 'object99', 'pipeline' => 'enrich'];
-        $lookupParams = ['routing' => 'object99'];
+        $params = ['routing' => 'object99'];
         $element = PimcoreElementFactory::createDataObject(1);
         $elasticaDocument = new Document('object1', []);
 
         $document = $this->createDocumentFor($element, $shouldIndex);
         $index = $this->createIndexFor($element, $document);
-        $this->prepareHelper($document, $element, $params, $lookupParams, $elasticaDocument);
+        $this->prepareHelper($document, $element, $params, $elasticaDocument);
 
         $elasticaIndex = \Mockery::mock(Index::class);
-        $this->expectLookup($elasticaIndex, $isPresent, $lookupParams, $elasticaDocument);
+        $this->expectLookup($elasticaIndex, $isPresent, $params, $elasticaDocument);
         $elasticaIndex->shouldReceive('addDocument')->times($expectedAddCalls)->with($elasticaDocument);
-        $elasticaIndex->shouldReceive('deleteById')->times($expectedDeleteCalls)->with('object1', $lookupParams);
+        $elasticaIndex->shouldReceive('deleteById')->times($expectedDeleteCalls)->with('object1', $params);
         $elasticaIndex->shouldReceive('deleteByQuery')->times($expectedStaleCleanupCalls);
 
         $this->service->handleIndex($element, $index, $elasticaIndex);
@@ -187,18 +186,17 @@ class PropagateChangesTest extends TestCase
 
     public function testHandleIndexRemovesStaleCopyUnderOtherRoutingBeforeInserting(): void
     {
-        $params = ['routing' => 'object99', 'pipeline' => 'enrich'];
-        $lookupParams = ['routing' => 'object99'];
+        $params = ['routing' => 'object99'];
         $element = PimcoreElementFactory::createDataObject(1);
         $elasticaDocument = new Document('object1', []);
         $calls = [];
 
         $document = $this->createDocumentFor($element, true);
         $index = $this->createIndexFor($element, $document);
-        $this->prepareHelper($document, $element, $params, $lookupParams, $elasticaDocument);
+        $this->prepareHelper($document, $element, $params, $elasticaDocument);
 
         $elasticaIndex = \Mockery::mock(Index::class);
-        $this->expectLookup($elasticaIndex, false, $lookupParams, $elasticaDocument);
+        $this->expectLookup($elasticaIndex, false, $params, $elasticaDocument);
         $elasticaIndex
             ->shouldReceive('deleteByQuery')
             ->once()
@@ -227,40 +225,101 @@ class PropagateChangesTest extends TestCase
         $this->assertSame(['deleteByQuery', 'addDocument'], $calls);
     }
 
-    public function testHandleIndexDoesNotSearchForStaleCopyWithoutRouting(): void
+    public function testHandleIndexRemovesStaleCopyUnderOtherRoutingWhenElementIsNoLongerIndexed(): void
     {
-        $params = ['pipeline' => 'enrich'];
+        $params = ['routing' => 'object99'];
         $element = PimcoreElementFactory::createDataObject(1);
         $elasticaDocument = new Document('object1', []);
 
-        $document = $this->createDocumentFor($element, true);
+        $document = $this->createDocumentFor($element, false);
         $index = $this->createIndexFor($element, $document);
-        $this->prepareHelper($document, $element, $params, [], $elasticaDocument);
+        $this->prepareHelper($document, $element, $params, $elasticaDocument);
 
         $elasticaIndex = \Mockery::mock(Index::class);
-        $this->expectLookup($elasticaIndex, false, [], $elasticaDocument);
-        $elasticaIndex->shouldReceive('deleteByQuery')->never();
-        $elasticaIndex->shouldReceive('addDocument')->once()->with($elasticaDocument);
+        $this->expectLookup($elasticaIndex, false, $params, $elasticaDocument);
+        $elasticaIndex->shouldReceive('addDocument')->never();
+        $elasticaIndex->shouldReceive('deleteById')->never();
+        $elasticaIndex
+            ->shouldReceive('deleteByQuery')
+            ->once()
+            ->with(
+                \Mockery::on(static fn (Ids $query): bool => $query->toArray() === ['ids' => ['values' => ['object1']]]),
+                ['conflicts' => 'proceed'],
+            )
+        ;
 
         $this->service->handleIndex($element, $index, $elasticaIndex);
     }
 
-    #[DataProvider('operationWithoutStaleCopyCleanupProvider')]
-    public function testHandleIndexDoesNotSearchForStaleCopyOnUpdateDeleteOrNothing(
-        bool $isPresent,
-        bool $shouldIndex,
-    ): void {
+    public function testHandleIndexRemovesStaleCopyUnderOtherRoutingAfterDeletingCurrentCopy(): void
+    {
         $params = ['routing' => 'object99'];
+        $element = PimcoreElementFactory::createDataObject(1);
+        $elasticaDocument = new Document('object1', []);
+        $calls = [];
+
+        $document = $this->createDocumentFor($element, false);
+        $index = $this->createIndexFor($element, $document);
+        $this->prepareHelper($document, $element, $params, $elasticaDocument);
+
+        $elasticaIndex = \Mockery::mock(Index::class);
+        $this->expectLookup($elasticaIndex, true, $params, $elasticaDocument);
+        $elasticaIndex
+            ->shouldReceive('deleteById')
+            ->once()
+            ->with('object1', $params)
+            ->andReturnUsing(static function () use (&$calls): Response {
+                $calls[] = 'deleteById';
+
+                return \Mockery::mock(Response::class);
+            })
+        ;
+        $elasticaIndex
+            ->shouldReceive('deleteByQuery')
+            ->once()
+            ->andReturnUsing(static function () use (&$calls): Response {
+                $calls[] = 'deleteByQuery';
+
+                return \Mockery::mock(Response::class);
+            })
+        ;
+
+        $this->service->handleIndex($element, $index, $elasticaIndex);
+
+        $this->assertSame(['deleteById', 'deleteByQuery'], $calls);
+    }
+
+    #[DataProvider('operationWithoutRoutingProvider')]
+    public function testHandleIndexDoesNotSearchForStaleCopyWithoutRouting(bool $isPresent, bool $shouldIndex): void
+    {
         $element = PimcoreElementFactory::createDataObject(1);
         $elasticaDocument = new Document('object1', []);
 
         $document = $this->createDocumentFor($element, $shouldIndex);
         $index = $this->createIndexFor($element, $document);
-        $this->prepareHelper($document, $element, $params, $params, $elasticaDocument);
+        $this->prepareHelper($document, $element, [], $elasticaDocument);
 
         $elasticaIndex = \Mockery::mock(Index::class);
-        $this->expectLookup($elasticaIndex, $isPresent, $params, $elasticaDocument);
+        $this->expectLookup($elasticaIndex, $isPresent, [], $elasticaDocument);
+        $elasticaIndex->shouldReceive('deleteByQuery')->never();
         $elasticaIndex->shouldReceive('addDocument', 'deleteById');
+
+        $this->service->handleIndex($element, $index, $elasticaIndex);
+    }
+
+    public function testHandleIndexDoesNotSearchForStaleCopyOnUpdate(): void
+    {
+        $params = ['routing' => 'object99'];
+        $element = PimcoreElementFactory::createDataObject(1);
+        $elasticaDocument = new Document('object1', []);
+
+        $document = $this->createDocumentFor($element, true);
+        $index = $this->createIndexFor($element, $document);
+        $this->prepareHelper($document, $element, $params, $elasticaDocument);
+
+        $elasticaIndex = \Mockery::mock(Index::class);
+        $this->expectLookup($elasticaIndex, true, $params, $elasticaDocument);
+        $elasticaIndex->shouldReceive('addDocument');
         $elasticaIndex->shouldReceive('deleteByQuery')->never();
 
         $this->service->handleIndex($element, $index, $elasticaIndex);
@@ -286,18 +345,15 @@ class PropagateChangesTest extends TestCase
 
     /**
      * @param array<string,mixed> $params
-     * @param array<string,mixed> $lookupParams
      */
     private function prepareHelper(
         MockInterface $document,
         object $element,
         array $params,
-        array $lookupParams,
         Document $elasticaDocument,
     ): void {
         $this->documentHelper->shouldReceive('setTenantIfNeeded', 'resetTenantIfNeeded');
         $this->documentHelper->shouldReceive('getParams')->with($document, $element)->andReturn($params);
-        $this->documentHelper->shouldReceive('getLookupParams')->with($params)->andReturn($lookupParams);
         $this->documentHelper
             ->shouldReceive('elementToDocument')
             ->with($document, $element, $params)
@@ -308,15 +364,15 @@ class PropagateChangesTest extends TestCase
     }
 
     /**
-     * @param array<string,mixed> $lookupParams
+     * @param array<string,mixed> $params
      */
     private function expectLookup(
         MockInterface $elasticaIndex,
         bool $isPresent,
-        array $lookupParams,
+        array $params,
         Document $elasticaDocument,
     ): void {
-        $lookup = $elasticaIndex->shouldReceive('getDocument')->once()->with('object1', $lookupParams);
+        $lookup = $elasticaIndex->shouldReceive('getDocument')->once()->with('object1', $params);
 
         if ($isPresent) {
             $lookup->andReturn($elasticaDocument);

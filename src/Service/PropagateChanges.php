@@ -104,9 +104,8 @@ class PropagateChanges
         }
 
         $params = $this->documentHelper->getParams($document, $element);
-        $lookupParams = $this->documentHelper->getLookupParams($params);
 
-        $isPresent = $this->isIdInIndex($document::getElasticsearchId($element), $elasticaIndex, $lookupParams);
+        $isPresent = $this->isIdInIndex($document::getElasticsearchId($element), $elasticaIndex, $params);
         $shouldIndex = $document->shouldIndex($element);
 
         $operation = match (true) {
@@ -128,7 +127,6 @@ class PropagateChanges
                 $elasticaIndex,
                 $document,
                 $params,
-                $lookupParams,
             ),
             ElementInIndexOperation::UPDATE => $this->updateElementInIndex(
                 $element,
@@ -140,9 +138,9 @@ class PropagateChanges
                 $element,
                 $elasticaIndex,
                 $document,
-                $lookupParams,
+                $params,
             ),
-            ElementInIndexOperation::NOTHING => null,
+            ElementInIndexOperation::NOTHING => $this->removeStaleRoutedCopies($element, $elasticaIndex, $document, $params),
         };
 
         if (!self::$isPropagationStopped && !$event->isPropagationStopped()) {
@@ -155,24 +153,14 @@ class PropagateChanges
     /**
      * @param DocumentInterface<AbstractElement> $document
      * @param array<string,mixed> $params
-     * @param array<string,mixed> $lookupParams
      */
     private function addElementToIndex(
         AbstractElement $element,
         Index $index,
         DocumentInterface $document,
         array $params,
-        array $lookupParams,
     ): void {
-        if ($lookupParams !== []) {
-            // A document is only found when it is looked up with its current routing. If the routing changed (e.g. a
-            // variant was moved to another parent), the old document would stay behind in its previous shard.
-            // A query without routing searches all shards, so it removes that stale copy before the new one is added.
-            $index->deleteByQuery(
-                new Ids([$document::getElasticsearchId($element)]),
-                [self::OPTION_CONFLICTS => self::CONFLICTS_PROCEED],
-            );
-        }
+        $this->removeStaleRoutedCopies($element, $index, $document, $params);
 
         $elasticaDocument = $this->documentHelper->elementToDocument($document, $element, $params);
         $index->addDocument($elasticaDocument);
@@ -195,16 +183,42 @@ class PropagateChanges
 
     /**
      * @param DocumentInterface<AbstractElement> $document
-     * @param array<string,mixed> $lookupParams
+     * @param array<string,mixed> $params
      */
     private function deleteElementFromIndex(
         AbstractElement $element,
         Index $index,
         DocumentInterface $document,
-        array $lookupParams,
+        array $params,
     ): void {
         $elasticsearchId = $document::getElasticsearchId($element);
-        $index->deleteById($elasticsearchId, $lookupParams);
+        $index->deleteById($elasticsearchId, $params);
+        $this->removeStaleRoutedCopies($element, $index, $document, $params);
+    }
+
+    /**
+     * A document is only found when it is looked up with its current routing. If the routing changed (e.g. a
+     * variant was moved to another parent), the old document would stay behind in its previous shard, even if the
+     * element is no longer indexed at all. A query without routing searches all shards, so it removes such a stale
+     * copy. Without params there is no routing and thus no stale copy.
+     *
+     * @param DocumentInterface<AbstractElement> $document
+     * @param array<string,mixed> $params
+     */
+    private function removeStaleRoutedCopies(
+        AbstractElement $element,
+        Index $index,
+        DocumentInterface $document,
+        array $params,
+    ): void {
+        if ($params === []) {
+            return;
+        }
+
+        $index->deleteByQuery(
+            new Ids([$document::getElasticsearchId($element)]),
+            [self::OPTION_CONFLICTS => self::CONFLICTS_PROCEED],
+        );
     }
 
     /**
