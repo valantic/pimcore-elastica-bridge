@@ -6,6 +6,7 @@ namespace Valantic\ElasticaBridgeBundle\Command;
 
 use Elastica\Index as ElasticaIndex;
 use Pimcore\Model\Element\AbstractElement;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -18,6 +19,11 @@ use Valantic\ElasticaBridgeBundle\Repository\DocumentRepository;
 use Valantic\ElasticaBridgeBundle\Repository\IndexRepository;
 use Valantic\ElasticaBridgeBundle\Service\DocumentHelper;
 
+#[AsCommand(
+    name: CommandConstants::COMMAND_DO_POPULATE_INDEX,
+    description: '[INTERNAL]',
+    hidden: true,
+)]
 class DoPopulateIndex extends BaseCommand
 {
     public function __construct(
@@ -31,9 +37,7 @@ class DoPopulateIndex extends BaseCommand
 
     protected function configure(): void
     {
-        $this->setName(CommandConstants::COMMAND_DO_POPULATE_INDEX)
-            ->setHidden(true)
-            ->setDescription('[INTERNAL]')
+        $this
             ->addOption(CommandConstants::OPTION_CONFIG, mode: InputOption::VALUE_REQUIRED)
             ->addOption(CommandConstants::OPTION_INDEX, mode: InputOption::VALUE_REQUIRED)
             ->addOption(CommandConstants::OPTION_BATCH_NUMBER, mode: InputOption::VALUE_REQUIRED)

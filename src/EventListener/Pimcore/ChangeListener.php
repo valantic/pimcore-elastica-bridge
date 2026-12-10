@@ -15,7 +15,7 @@ use Pimcore\Model\Asset\Unknown;
 use Pimcore\Model\DataObject\AbstractObject;
 use Pimcore\Model\Document;
 use Pimcore\Model\Element\AbstractElement;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Valantic\ElasticaBridgeBundle\Exception\EventListener\PimcoreElementNotFoundException;
 use Valantic\ElasticaBridgeBundle\Messenger\Message\RefreshElement;
@@ -26,7 +26,7 @@ use Valantic\ElasticaBridgeBundle\Repository\ConfigurationRepository;
  * These listeners are automatically registered by the bundle and update Elasticsearch with
  * any changes made in Pimcore.
  */
-class ChangeListener implements EventSubscriberInterface
+class ChangeListener
 {
     private static bool $isEnabled = true;
 
@@ -46,21 +46,12 @@ class ChangeListener implements EventSubscriberInterface
         self::$isEnabled = false;
     }
 
-    public static function getSubscribedEvents(): array
-    {
-        return [
-            AssetEvents::POST_ADD => 'handle',
-            AssetEvents::POST_UPDATE => 'handle',
-            AssetEvents::POST_DELETE => 'handleDeleted',
-            DataObjectEvents::POST_ADD => 'handle',
-            DataObjectEvents::POST_UPDATE => 'handle',
-            DataObjectEvents::POST_DELETE => 'handleDeleted',
-            DocumentEvents::POST_ADD => 'handle',
-            DocumentEvents::POST_UPDATE => 'handle',
-            DocumentEvents::POST_DELETE => 'handleDeleted',
-        ];
-    }
-
+    #[AsEventListener(event: AssetEvents::POST_ADD)]
+    #[AsEventListener(event: AssetEvents::POST_UPDATE)]
+    #[AsEventListener(event: DataObjectEvents::POST_ADD)]
+    #[AsEventListener(event: DataObjectEvents::POST_UPDATE)]
+    #[AsEventListener(event: DocumentEvents::POST_ADD)]
+    #[AsEventListener(event: DocumentEvents::POST_UPDATE)]
     public function handle(AssetEvent|DataObjectEvent|DocumentEvent $event): void
     {
         $element = $this->prepareHandle($event);
@@ -72,6 +63,9 @@ class ChangeListener implements EventSubscriberInterface
         $this->messageBus->dispatch(new RefreshElement($this->getFreshElement($element)));
     }
 
+    #[AsEventListener(event: AssetEvents::POST_DELETE)]
+    #[AsEventListener(event: DataObjectEvents::POST_DELETE)]
+    #[AsEventListener(event: DocumentEvents::POST_DELETE)]
     public function handleDeleted(AssetEvent|DataObjectEvent|DocumentEvent $event): void
     {
         $element = $this->prepareHandle($event);

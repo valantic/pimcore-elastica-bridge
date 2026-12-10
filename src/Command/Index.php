@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Valantic\ElasticaBridgeBundle\Command;
 
 use Elastica\Index as ElasticaIndex;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -22,6 +23,10 @@ use Valantic\ElasticaBridgeBundle\Repository\IndexRepository;
 use Valantic\ElasticaBridgeBundle\Service\LockService;
 use Valantic\ElasticaBridgeBundle\Util\ElasticsearchResponse;
 
+#[AsCommand(
+    name: CommandConstants::COMMAND_INDEX,
+    description: 'Ensures all the indices are present and populated.',
+)]
 class Index extends BaseCommand
 {
     private const string ARGUMENT_INDEX = 'index';
@@ -45,8 +50,7 @@ class Index extends BaseCommand
 
     protected function configure(): void
     {
-        $this->setName(CommandConstants::COMMAND_INDEX)
-            ->setDescription('Ensures all the indices are present and populated.')
+        $this
             ->addArgument(
                 self::ARGUMENT_INDEX,
                 InputArgument::IS_ARRAY | InputArgument::OPTIONAL,

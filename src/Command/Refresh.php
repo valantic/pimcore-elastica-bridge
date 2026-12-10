@@ -7,12 +7,17 @@ namespace Valantic\ElasticaBridgeBundle\Command;
 use Pimcore\Model\Asset;
 use Pimcore\Model\DataObject\Concrete;
 use Pimcore\Model\Document;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Valantic\ElasticaBridgeBundle\Constant\CommandConstants;
 use Valantic\ElasticaBridgeBundle\Service\PropagateChanges;
 
+#[AsCommand(
+    name: CommandConstants::COMMAND_REFRESH,
+    description: 'Refresh one or more Elasticsearch documents',
+)]
 class Refresh extends BaseCommand
 {
     private const string OPTION_ASSETS = 'assets';
@@ -29,8 +34,7 @@ class Refresh extends BaseCommand
 
     protected function configure(): void
     {
-        $this->setName(CommandConstants::COMMAND_REFRESH)
-            ->setDescription('Refresh one or more Elasticsearch documents')
+        $this
             ->addOption(
                 self::OPTION_ASSETS,
                 'a',

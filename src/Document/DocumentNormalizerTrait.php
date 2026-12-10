@@ -7,7 +7,6 @@ namespace Valantic\ElasticaBridgeBundle\Document;
 use Pimcore\Model\DataObject\AbstractObject;
 use Pimcore\Model\DataObject\Concrete;
 use Pimcore\Model\DataObject\Folder;
-use Pimcore\Model\Document;
 use Pimcore\Model\Document\Editable;
 use Pimcore\Model\Document\Editable\Area;
 use Pimcore\Model\Document\Editable\Areablock;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Valantic\ElasticaBridgeBundle\Command;
 
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -12,6 +13,10 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
 use Valantic\ElasticaBridgeBundle\Constant\CommandConstants;
 use Valantic\ElasticaBridgeBundle\Service\CleanupService;
 
+#[AsCommand(
+    name: CommandConstants::COMMAND_CLEANUP,
+    description: 'Deletes Elasticsearch indices and aliases known to (i.e. created by) the bundle',
+)]
 class Cleanup extends BaseCommand
 {
     private const string OPTION_ALL_IN_CLUSTER = 'all';
@@ -28,8 +33,7 @@ class Cleanup extends BaseCommand
 
     protected function configure(): void
     {
-        $this->setName(CommandConstants::COMMAND_CLEANUP)
-            ->setDescription('Deletes Elasticsearch indices and aliases known to (i.e. created by) the bundle')
+        $this
             ->addOption(
                 self::OPTION_ALL_IN_CLUSTER,
                 'a',

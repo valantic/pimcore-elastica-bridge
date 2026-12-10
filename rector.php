@@ -11,8 +11,6 @@ return RectorConfig::configure()
         codingStyle: true,
         typeDeclarations: true,
         privatization: true,
-        instanceOf: true,
-        earlyReturn: true,
     )
     ->withPhpSets()
     ->withAttributesSets(symfony: true, phpunit: true)

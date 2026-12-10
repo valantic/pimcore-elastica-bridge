@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Valantic\ElasticaBridgeBundle\Command;
 
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -13,6 +14,10 @@ use Valantic\ElasticaBridgeBundle\Exception\Index\BlueGreenIndicesIncorrectlySet
 use Valantic\ElasticaBridgeBundle\Index\IndexInterface;
 use Valantic\ElasticaBridgeBundle\Repository\IndexRepository;
 
+#[AsCommand(
+    name: CommandConstants::COMMAND_STATUS,
+    description: 'Displays the status of the configured Elasticsearch indices',
+)]
 class Status extends BaseCommand
 {
     use NonBundleIndexTrait;
@@ -37,13 +42,6 @@ class Status extends BaseCommand
         private readonly ElasticsearchClient $esClient,
     ) {
         parent::__construct();
-    }
-
-    protected function configure(): void
-    {
-        $this->setName(CommandConstants::COMMAND_STATUS)
-            ->setDescription('Displays the status of the configured Elasticsearch indices')
-        ;
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
