@@ -1,5 +1,10 @@
 # UPGRADE
 
+## Upgrade from v5.0 to v5.1
+
+- Added `\Valantic\ElasticaBridgeBundle\Document\ParamsAwareInterface` to pass additional Elasticsearch params per document (currently only `routing`; other keys throw an exception). When the routing of an element changes, the copy indexed under the previous routing is removed [#176](https://github.com/valantic/pimcore-elastica-bridge/pull/176)
+- If you use `\Valantic\ElasticaBridgeBundle\Document\DataObjectNormalizerTrait` and override `$localeService` or `setLocaleService()`, they are now typed to `\Pimcore\Localization\LocaleServiceInterface` instead of `\Pimcore\Localization\LocaleService`
+
 ## Upgrade from v4 to v5
 
 - Pimcore 12 (Pimcore Platform Version 2025.1) is required: `pimcore/pimcore` `^12.3.1`. Stay on v4 for Pimcore 11.
@@ -12,8 +17,6 @@
 - `valantic_elastica_bridge.client.dsn` now accepts a list of DSNs to allow failover if a node is unavailable; a single string still works [#68](https://github.com/valantic/pimcore-elastica-bridge/pull/68)
   - `\Valantic\ElasticaBridgeBundle\Repository\ConfigurationRepository::getClientDsn()` now returns `string[]` instead of `string`
   - If `dsn` is set in multiple config files, the last one replaces the others instead of being merged
-- If you use `\Valantic\ElasticaBridgeBundle\Document\DataObjectNormalizerTrait` and override `$localeService` or `setLocaleService()`, they are now typed to `\Pimcore\Localization\LocaleServiceInterface` instead of `\Pimcore\Localization\LocaleService`
-- Added `\Valantic\ElasticaBridgeBundle\Document\ParamsAwareInterface` to pass additional Elasticsearch params per document (currently only `routing`; other keys throw an exception). When the routing of an element changes, the copy indexed under the previous routing is removed [#176](https://github.com/valantic/pimcore-elastica-bridge/pull/176)
 - Added `--dry-run` to `:cleanup` to list the indices and aliases that would be deleted without deleting them [#92](https://github.com/valantic/pimcore-elastica-bridge/pull/92)
 
 ## Upgrade from v3 to v4
