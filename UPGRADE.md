@@ -9,6 +9,11 @@
 - The bundle is now licensed under the [Pimcore Open Core License (POCL)](https://github.com/pimcore/pimcore/blob/2026.x/LICENSE.md). v4 and below remain available under GPLv3.
 - If you extend `\Valantic\ElasticaBridgeBundle\DependencyInjection\Configuration`, `getConfigTreeBuilder()` now declares a `TreeBuilder` return type
 - If you index documents from the Newsletter or WebToPrint bundles, the sub-types `newsletter`, `printpage`, and `printcontainer` are now detected by their Pimcore 12 class names (`Pimcore\Bundle\NewsletterBundle\Model\Document\Newsletter`, `Pimcore\Bundle\WebToPrintBundle\Model\Document\Printpage`, `Pimcore\Bundle\WebToPrintBundle\Model\Document\Printcontainer`)
+- `valantic_elastica_bridge.client.dsn` now accepts a list of DSNs to allow failover if a node is unavailable; a single string still works [#68](https://github.com/valantic/pimcore-elastica-bridge/pull/68)
+  - `\Valantic\ElasticaBridgeBundle\Repository\ConfigurationRepository::getClientDsn()` now returns `string[]` instead of `string`
+  - If `dsn` is set in multiple config files, the last one replaces the others instead of being merged
+- If you use `\Valantic\ElasticaBridgeBundle\Document\DataObjectNormalizerTrait` and override `$localeService` or `setLocaleService()`, they are now typed to `\Pimcore\Localization\LocaleServiceInterface` instead of `\Pimcore\Localization\LocaleService`
+- Added `\Valantic\ElasticaBridgeBundle\Document\ParamsAwareInterface` to pass additional Elasticsearch params per document (currently only `routing`; other keys throw an exception). When the routing of an element changes, the copy indexed under the previous routing is removed [#176](https://github.com/valantic/pimcore-elastica-bridge/pull/176)
 - Added `--dry-run` to `:cleanup` to list the indices and aliases that would be deleted without deleting them [#92](https://github.com/valantic/pimcore-elastica-bridge/pull/92)
 
 ## Upgrade from v3 to v4
