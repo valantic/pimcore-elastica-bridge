@@ -14,7 +14,7 @@
     "slidev-theme-geist": "^0.8.1"
   },
   "devDependencies": {
-    "playwright-chromium": "^1.65.2"
+    "playwright-chromium": "^1.66.0"
   },
   "allowScripts": {
     "playwright-chromium@1.64.1": true
